@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"io"
@@ -25,6 +26,10 @@ type scan struct {
 	records []record
 	tail    int
 }
+
+type corruptRecord struct{ Offset int }
+
+func (e *corruptRecord) Error() string { return fmt.Sprintf("corrupt record at offset %d", e.Offset) }
 
 func encode(item record) [width]byte {
 	var raw [width]byte
@@ -58,11 +63,41 @@ func readAll(source io.Reader) (scan, error) {
 		}
 		seq := binary.LittleEndian.Uint32(raw[0:4])
 		if crc32.ChecksumIEEE(raw[:18]) != binary.LittleEndian.Uint32(raw[18:22]) || seq != uint32(index+1) {
-			return scan{}, fmt.Errorf("corrupt record at offset %d", len(magic)+index*width)
+			return report, &corruptRecord{Offset: len(magic) + index*width}
 		}
 		report.records = append(report.records, record{seq, int64(binary.LittleEndian.Uint64(raw[4:12])),
 			binary.LittleEndian.Uint16(raw[12:14]), int32(binary.LittleEndian.Uint32(raw[14:18]))})
 	}
+}
+
+type inspection struct {
+	Status       string `json:"status"`
+	ValidRecords int    `json:"validRecords"`
+	ValidBytes   int    `json:"validBytes"`
+	TailBytes    int    `json:"tailBytes"`
+}
+
+func inspectSegment(path string) (inspection, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return inspection{}, err
+	}
+	defer file.Close()
+	report, err := readAll(file)
+	result := inspection{
+		Status: "Clean", ValidRecords: len(report.records),
+		ValidBytes: len(magic) + len(report.records)*width, TailBytes: report.tail,
+	}
+	var corrupt *corruptRecord
+	if errors.As(err, &corrupt) {
+		result.Status = "Corrupt record"
+		result.ValidBytes = corrupt.Offset
+	} else if err != nil {
+		return inspection{}, err
+	} else if report.tail > 0 {
+		result.Status = "Incomplete tail"
+	}
+	return result, nil
 }
 
 type segment struct {

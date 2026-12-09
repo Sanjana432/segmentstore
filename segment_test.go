@@ -57,3 +57,32 @@ func TestCompleteBadRecordPreservesBytes(t *testing.T) {
 		t.Fatal("corrupt file was changed", err)
 	}
 }
+
+func TestInspectionVerifiesPrefixWithoutTrimming(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sample.seg")
+	first := encode(record{1, 5, 1, 20})
+	second := encode(record{2, 7, 1, 22})
+	for _, item := range []struct {
+		fragment []byte
+		status   string
+		tail     int
+	}{
+		{nil, "Clean", 0},
+		{second[:9], "Incomplete tail", 9},
+		{append([]byte{0}, second[1:]...), "Corrupt record", 0},
+	} {
+		original := append(append([]byte(magic), first[:]...), item.fragment...)
+		if err := os.WriteFile(path, original, 0600); err != nil {
+			t.Fatal(err)
+		}
+		report, err := inspectSegment(path)
+		if err != nil || report.Status != item.status || report.ValidRecords != 1 ||
+			report.ValidBytes != len(magic)+width || report.TailBytes != item.tail {
+			t.Fatal(report, err)
+		}
+		after, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(after, original) {
+			t.Fatal("inspection changed the record", err)
+		}
+	}
+}

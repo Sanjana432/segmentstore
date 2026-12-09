@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -58,9 +59,10 @@ func demo(scenario string, meter uint16) (map[string]any, error) {
 	}
 	recovered, err := recoverFile(path)
 	if err != nil {
-		if scenario == "damaged" {
+		var corrupt *corruptRecord
+		if errors.As(err, &corrupt) {
 			return map[string]any{"summary": "Recovery refused to modify the file. A complete record failed integrity validation.",
-				"metrics": [][]any{{"Recovery", "Blocked"}, {"Verified offset", 114}, {"Bytes discarded", 0}},
+				"metrics": [][]any{{"Recovery", "Blocked"}, {"Verified prefix bytes", corrupt.Offset}, {"Bytes discarded", 0}},
 				"table":   map[string]any{"title": "Recovery outcome", "columns": []string{"Detail"}, "rows": [][]any{{err.Error()}}}}, nil
 		}
 		return nil, err
@@ -104,6 +106,22 @@ func api(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	if len(os.Args) != 1 {
+		if len(os.Args) != 3 || os.Args[1] != "inspect" {
+			log.Fatal("Use inspect PATH to verify a segment, or run without arguments to serve the workbench.")
+		}
+		result, err := inspectSegment(os.Args[2])
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(result); err != nil {
+			log.Fatal(err)
+		}
+		if result.Status != "Clean" {
+			os.Exit(2)
+		}
+		return
+	}
 	web, _ := fs.Sub(assets, "web")
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/run", api)
