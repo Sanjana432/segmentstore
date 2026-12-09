@@ -1,0 +1,10 @@
+*.exe
+*.class
+*.pyc
+__pycache__/
+/build/
+/obj/
+/bin/
+*.db
+*.db-shm
+*.db-wal

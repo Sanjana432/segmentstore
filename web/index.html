@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Recover a checksummed append-only file and inspect the difference between a partial tail and a corrupted complete record.">
+  <title>SegmentStore</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-layout="side">
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="masthead"><div><span class="wordmark">SegmentStore</span><span class="area">Storage recovery</span></div></header>
+  <main id="workspace">
+    <div class="intro"><div><h1>Which readings survived a restart?</h1><p>Recover a checksummed append-only file and inspect the difference between a partial tail and a corrupted complete record.</p></div><a class="button outline" id="download" download hidden>Download CSV</a></div>
+    <div class="workspace">
+      <form id="controls" aria-label="Scenario settings"><div id="fields"></div><button class="button" type="submit">Run comparison</button></form>
+      <section class="results" aria-label="Scenario results">
+        <p class="status" id="status" role="status">Loading sample…</p>
+        <dl id="metrics" class="metrics"></dl>
+        <figure id="figure" hidden><figcaption id="caption"></figcaption><div id="chart"></div></figure>
+        <div id="table-wrap" class="table-wrap" hidden tabindex="0" role="region" aria-label="Detailed results"><table><caption id="table-caption"></caption><thead></thead><tbody></tbody></table></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/dashboard.js"></script>
+</body>
+</html>
